@@ -1,0 +1,22 @@
+{
+  "data_dir": "data/CUB_200_2011",
+  "model_dir": "models",
+  "report_dir": "reports",
+  "seed": 42,
+
+  "image_size": 224,
+  "batch_size": 32,
+  "learning_rate": 0.001,
+  "fine_tune_learning_rate": 0.0001,
+  "head_epochs": 3,
+  "fine_tune_epochs": 7,
+  "num_workers": 2,
+
+  "rf_n_estimators": 300,
+  "rf_max_depth": null,
+
+  "top_k": 3,
+  "max_upload_mb": 5,
+  "min_image_side": 64,
+  "allowed_types": ["jpg", "jpeg", "png"]
+}

@@ -1,0 +1,19 @@
+# secrets
+.env
+
+# dataset (too large — download link in README)
+data/
+*.tgz
+
+# python
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+
+# large model checkpoints (upload resnet50_cub.pt to Releases / Drive instead if > 100 MB)
+models/*.pt
+
+# notebooks
+.ipynb_checkpoints/
