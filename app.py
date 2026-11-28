@@ -114,6 +114,8 @@ with right:
         st.rerun()
 
     if identify and uploaded is not None:
+        st.write("DEBUG: Identify button clicked!")
+        st.write("DEBUG: Predictor class:", BirdPredictor)
         try:
             with st.spinner("Analysing image... Please wait."):
                 predictor = load_predictor()
