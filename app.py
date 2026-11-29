@@ -1,155 +1,106 @@
-"""Bird Species Predictor - Streamlit web interface.
 
-Run locally with:
-    pip install -r requirements.txt
-    streamlit run app.py
-"""
-from pathlib import Path
-import streamlit as st
-
-st.set_page_config(
-    page_title="Bird Species Predictor",
-    page_icon="🐦",
-    layout="wide",
-    initial_sidebar_state="expanded",
+st.markdown(
+    """
+    <div class="hero">
+      <div style="text-transform:uppercase;letter-spacing:.13em;
+                  color:#bfe1ce;font-size:.75rem;font-weight:700;">
+        Discover the world of birds
+      </div>
+      <h1>Bird Species Predictor 🪶</h1>
+      <p>Upload a bird photograph and let the model suggest its species.</p>
+    </div>
+    """,
+    unsafe_allow_html=True,
 )
 
-# Clean, responsive styling. The app remains usable if custom CSS is unavailable.
-st.markdown("""
-<style>
-    .stApp { background: #f5f8f6; }
-    [data-testid="stHeader"] { background: rgba(0,0,0,0); }
-    .hero {
-        padding: 2rem 2.2rem; border-radius: 22px;
-        background: linear-gradient(115deg, #123c35 0%, #1d6655 60%, #72a88a 100%);
-        color: white; margin-bottom: 1.2rem;
-    }
-    .hero h1 { color: white; font-size: clamp(2rem, 4vw, 3.1rem); margin: 0; }
-    .hero p { color: #e4f3eb; font-size: 1.05rem; margin: .55rem 0 0; }
-    .small-label { text-transform: uppercase; letter-spacing: .13em;
-        color: #bfe1ce; font-size: .75rem; font-weight: 700; }
-    .result-card {
-        background: white; padding: 1rem 1.2rem; border-radius: 14px;
-        border: 1px solid #e2ebe5; margin: .5rem 0;
-    }
-    .muted { color: #60736a; }
-    footer { visibility: hidden; }
-</style>
-""", unsafe_allow_html=True)
-
-# Import the existing prediction service. Supports both common project layouts.
-try:
-    from src.predict import BirdPredictor
-    from src.validate import ValidationError
-except ModuleNotFoundError:
-    try:
-        from predict import BirdPredictor
-        from validate import ValidationError
-    except ModuleNotFoundError:
-        BirdPredictor = None
-        ValidationError = Exception
-
-@st.cache_resource(show_spinner="Loading the bird recognition model...")
-def load_predictor():
-    if BirdPredictor is None:
-        raise ImportError(
-            "Could not import the prediction modules. Check that src/predict.py "
-            "and src/validate.py (or predict.py and validate.py) are in the repository."
-        )
-    return BirdPredictor()
-
-with st.sidebar:
-    st.markdown("## 🐦 BirdScope")
-    st.caption("AI-powered bird image classification")
-    st.divider()
-    st.markdown("**How to use**")
-    st.markdown(
-        "1. Upload a clear bird photograph.\\n"
-        "2. Select **Identify bird**.\\n"
-        "3. Explore the model's top three predictions."
-    )
-    st.divider()
-    st.markdown("**Supported files**")
-    st.write("JPG · JPEG · PNG")
-    st.caption("Maximum upload size: 5 MB (configurable)")
-    st.divider()
-    st.caption("Academic project · BMS College of Engineering")
-
-st.markdown("""
-<div class="hero">
-  <div class="small-label">Discover the world of birds</div>
-  <h1>Bird Species Predictor 🪶</h1>
-  <p>Upload a bird photo and let our image-classification model suggest its species.</p>
-</div>
-""", unsafe_allow_html=True)
+# Clear uploader state before the widget is created.
+if st.session_state.pop("clear_bird_upload", False):
+    st.session_state.pop("bird_upload", None)
+    st.session_state.pop("bird_predictions", None)
 
 left, right = st.columns([1.05, 0.95], gap="large")
+
 with left:
     st.subheader("📷 Upload a photograph")
-    uploaded = st.file_uploader(
+    uploaded_file = st.file_uploader(
         "Choose a bird image",
         type=["jpg", "jpeg", "png"],
-        help="Use a clear image where the bird is visible. JPG and PNG are supported.",
-        label_visibility="collapsed",
+        key="bird_upload",
+        help="Choose a clear image in which the bird is visible.",
     )
-    if uploaded:
-        st.image(uploaded, caption=uploaded.name, use_container_width=True)
+    if uploaded_file is not None:
+        st.image(
+            uploaded_file,
+            caption=uploaded_file.name,
+            use_container_width=True,
+        )
     else:
-        st.info("Your image preview will appear here after you upload a file.")
+        st.info("Your bird photograph will appear here.")
 
 with right:
     st.subheader("🔎 Identification")
     st.markdown(
-        '<p class="muted">The model evaluates the uploaded image and returns '
-        'the three most likely species from its trained classes.</p>',
+        '<p class="muted">The model will return up to three likely species '
+        'from its trained classes.</p>',
         unsafe_allow_html=True,
     )
-    identify = st.button(
+
+    identify_clicked = st.button(
         "✨ Identify bird",
         type="primary",
         use_container_width=True,
-        disabled=uploaded is None,
+        disabled=uploaded_file is None,
     )
-    if st.button("↻ Clear image", use_container_width=True):
+    clear_clicked = st.button("↻ Clear image", use_container_width=True)
+
+    if clear_clicked:
+        st.session_state["clear_bird_upload"] = True
         st.rerun()
 
-    if identify and uploaded is not None:
-        st.write("DEBUG: Identify button clicked!")
-        st.write("DEBUG: Predictor class:", BirdPredictor)
+    if identify_clicked and uploaded_file is not None:
         try:
-            with st.spinner("Analysing image... Please wait."):
-                predictor = load_predictor()
-                results = predictor.predict_upload(uploaded.name, uploaded.getvalue())
+            image_bytes = uploaded_file.getvalue()
+            if not image_bytes:
+                st.error("The uploaded file is empty. Please choose another image.")
+            else:
+                with st.spinner("Loading model and analysing image..."):
+                    predictor = load_predictor()
+                    raw_results = call_prediction(
+                        predictor,
+                        uploaded_file.name,
+                        image_bytes,
+                    )
+                    predictions = normalize_predictions(raw_results)
 
-            st.success("Analysis complete")
-            st.markdown("### Top 3 predictions")
-            for rank, item in enumerate(results, start=1):
-                species = item["species"]
-                confidence = float(item["confidence"])
-                st.markdown(
-                    f'<div class="result-card"><b>#{rank} &nbsp; {species}</b>'
-                    f'<br><span class="muted">Confidence: {confidence:.1%}</span></div>',
-                    unsafe_allow_html=True,
+                st.success("Analysis complete!")
+                st.markdown("### Top predictions")
+                for rank, item in enumerate(predictions, start=1):
+                    st.markdown(
+                        f'<div class="result-card"><b>#{rank} · '
+                        f'{item["species"]}</b><br>'
+                        f'<span class="muted">Confidence: '
+                        f'{item["confidence"]:.1%}</span></div>',
+                        unsafe_allow_html=True,
+                    )
+                    st.progress(item["confidence"])
+
+                st.caption(
+                    "These are model estimates, not guaranteed identifications. "
+                    "The model can only recognize classes represented in its training data."
                 )
-                st.progress(max(0.0, min(1.0, confidence)))
-            st.caption(
-                "Predictions are model estimates, not guaranteed identification. "
-                "The model is limited to the species represented in its training data."
-            )
-        except FileNotFoundError:
-            st.error(
-                "The trained model file is missing. Add "
-                "`models/resnet50_cub.pt` to the project before deployment."
-            )
-        except ValidationError as exc:
-            st.error(str(exc))
+
         except Exception as exc:
-            st.error(f"Unable to run prediction: {exc}")
+            st.error("Prediction failed. The detailed error is shown below.")
+            st.exception(exc)
+            st.info(
+                "If the error mentions a missing model file, check that the trained "
+                "weights are present at the model path configured in config.json."
+            )
 
 st.divider()
 st.markdown(
-    '<p class="muted" style="text-align:center;">Built with Python · Streamlit · '
-    'ResNet-50 image classification</p>',
+    '<p class="muted" style="text-align:center;">Built with Python · '
+    'Streamlit · ResNet-50 image classification</p>',
     unsafe_allow_html=True,
 )
 
